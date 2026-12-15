@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>손끝의 빛</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#05030c">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="손끝의 빛">
 <style>
   html, body { margin: 0; height: 100%; background: #05030c; overflow: hidden;
     font-family: system-ui, "Malgun Gothic", sans-serif; color: #e8e6ff; }
@@ -23,6 +31,8 @@
   button:hover { background: rgba(140,110,255,.3); }
   button:disabled { opacity: .5; cursor: wait; }
   #status { min-height: 1.4em; font-size: 13px; opacity: .8; color: #fbd; }
+  #install { font-size: 14px; padding: 10px 24px; box-shadow: none; background: rgba(255,255,255,.06); }
+  #iosTip { font-size: 13px; opacity: .65; }
   #hud { position: fixed; left: 16px; bottom: 14px; z-index: 5; font-size: 12px; line-height: 1.8;
     opacity: .5; pointer-events: none; }
   #hud.off { display: none; }
@@ -51,6 +61,8 @@
   <p>웹캠이 손의 21개 관절을 따라갑니다.<br>손을 움직이고, 펼치고, 엄지와 검지를 맞대 보세요.</p>
   <button id="start" disabled>모델 불러오는 중…</button>
   <div id="status"></div>
+  <button id="install" hidden>📲 앱으로 설치</button>
+  <p id="iosTip" hidden>앱으로 쓰려면 Safari(또는 Chrome)의 <b>공유</b> 버튼 → <b>홈 화면에 추가</b>를 누르세요.<br>카카오톡 등 앱 안에서 열었다면 먼저 Safari로 여세요.</p>
 </div>
 
 <div id="hud">
@@ -65,6 +77,37 @@
   <button id="tFull">전체화면</button>
   <button id="tHide">숨김</button>
 </div>
+
+<script>
+// ---------- 앱 설치 (PWA) ----------
+// 손 추적 라이브러리(CDN)를 기다리지 않도록 일반 스크립트로 먼저 실행한다.
+(() => {
+  // 오프라인 캐시: 한 번 실행하면 손 추적 모델까지 저장돼 인터넷 없이도 열린다.
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("sw.js").catch(e => console.warn("서비스 워커 등록 실패", e));
+  }
+  const installBtn = document.getElementById("install");
+  const iosTip = document.getElementById("iosTip");
+  const standalone = matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches
+    || navigator.standalone === true;
+  let installEvt = null;
+  // 안드로이드·PC Chrome/Edge: 브라우저가 설치 가능하다고 알려 주면 설치 버튼을 보여 준다.
+  addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); installEvt = e; installBtn.hidden = false;
+  });
+  installBtn.addEventListener("click", async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice.catch(() => {});
+    installEvt = null; installBtn.hidden = true;
+  });
+  addEventListener("appinstalled", () => { installBtn.hidden = true; });
+  // 아이폰·아이패드는 설치 버튼을 만들 수 없어서 방법을 안내한다.
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS && !standalone) iosTip.hidden = false;
+})();
+</script>
 
 <script type="module">
 import { FilesetResolver, HandLandmarker }
